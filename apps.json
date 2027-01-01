@@ -22,5 +22,11 @@
     "beschreibung": "Mit Lichterkette und Wassermodell herausfinden, was bei Spannung und Strom in der Parallelschaltung gilt.",
     "pfad": "parallelschaltung/",
     "bild": "vorschau/parallelschaltung.jpg"
+  },
+  {
+    "name": "Potentiometer",
+    "beschreibung": "Ein Potentiometer in 3D öffnen, verstellen und sehen, wie sich Widerstände und Spannungen aufteilen.",
+    "pfad": "potentiometer/",
+    "bild": "vorschau/potentiometer.jpg"
   }
 ]
