@@ -11,3 +11,5 @@ Landingpage: https://vondano.github.io/HFS-Stuff/
 Der QR-Code entsteht automatisch. Ordner und Dateien später nicht umbenennen, sonst funktionieren verteilte QR-Codes nicht mehr.
 
 QR-Codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) von Kazuhiko Arase, MIT-Lizenz.
+
+Schriften in `assets/fonts/`: Atkinson Hyperlegible, Space Grotesk und Inter, SIL Open Font License 1.1 (Lizenztexte liegen dabei). Das Magnetfeld-Labor nutzt [Three.js](https://threejs.org), MIT-Lizenz.
