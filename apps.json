@@ -1,0 +1,8 @@
+[
+  {
+    "name": "Caesars Chiffriermaschine",
+    "beschreibung": "Texte mit der Caesar-Verschlüsselung ver- und entschlüsseln und Geheimtexte knacken.",
+    "pfad": "caesar-tafel-v3.html",
+    "bild": "vorschau/caesar-tafel.jpg"
+  }
+]
