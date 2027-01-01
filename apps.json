@@ -4,5 +4,29 @@
     "beschreibung": "Texte mit der Caesar-Verschlüsselung ver- und entschlüsseln und Geheimtexte knacken.",
     "pfad": "caesar-tafel-v3.html",
     "bild": "vorschau/caesar-tafel.jpg"
+  },
+  {
+    "name": "Magnetfeld-Labor",
+    "beschreibung": "Magnetfelder von Leiter, Schleife, Spule, Magneten und Erde in 3D untersuchen und messen.",
+    "pfad": "magnetfeld-labor/",
+    "bild": "vorschau/magnetfeld-labor.jpg"
+  },
+  {
+    "name": "Widerstandskaskade auflösen",
+    "beschreibung": "Eine gemischte Schaltung Schritt für Schritt zu einem Gesamtwiderstand zusammenfassen.",
+    "pfad": "widerstandskaskade/",
+    "bild": "vorschau/widerstandskaskade.jpg"
+  },
+  {
+    "name": "Vom Wasserkreislauf zur Parallelschaltung",
+    "beschreibung": "Mit Lichterkette und Wassermodell herausfinden, was bei Spannung und Strom in der Parallelschaltung gilt.",
+    "pfad": "parallelschaltung/",
+    "bild": "vorschau/parallelschaltung.jpg"
+  },
+  {
+    "name": "Potentiometer",
+    "beschreibung": "Ein Potentiometer in 3D öffnen, verstellen und sehen, wie sich Widerstände und Spannungen aufteilen.",
+    "pfad": "potentiometer/",
+    "bild": "vorschau/potentiometer.jpg"
   }
 ]

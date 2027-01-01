@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Widerstandskaskade auflösen</title>
+<link href="../assets/fonts/atkinson-hyperlegible.css" rel="stylesheet">
+<style>
+/* VOICE: ruhig, klar, beamertauglich – ein Werkzeug für den Unterricht
+   IDEA: ein Schaltplan auf der Tafel, der sich Schritt für Schritt vereinfacht
+   PICTURE: die Schaltung selbst, groß, mit klickbaren Widerstandspaaren
+   COLOUR and TYPE: Weiß und Tinte, Blau = anklickbar, Orange = neu; Atkinson Hyperlegible
+   LAYOUT: Titel und Hinweis oben, Schaltung groß, Bedienung und Rechenweg darunter */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#15181c);--ink:light-dark(#1b1d21,#e9ecef);
+  --mut:light-dark(#5b6270,#a3abb7);--acc:light-dark(#1f5fd1,#7aa7ff);
+  --hot:light-dark(#c2410c,#ff8a50);--panel:light-dark(#f2f4f7,#1f232a);--line:light-dark(#d5dae1,#343a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+#status{font-size:clamp(17px,1.8vw,22px);margin:0 0 14px;min-height:2.2em;color:var(--mut)}
+#status.done{color:var(--hot);font-weight:700}
+.board{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px}
+#svg{display:block;width:100%;height:auto;max-height:66vh}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:16px 0}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,.rz:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.log{background:var(--panel);border-radius:14px;padding:14px 20px}
+.log h2{font-size:19px;margin:0 0 6px}
+.log ol{margin:0;padding-left:1.4em;font-size:clamp(17px,1.7vw,21px)}
+.log li{padding:3px 0}.log .ty{color:var(--mut);font-size:.85em}
+.log .empty{color:var(--mut);margin:0}
+.wire{stroke:var(--ink);stroke-width:3;fill:none;stroke-linecap:round}
+.dot{fill:var(--ink)}
+.res{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.nm{fill:var(--ink);font-size:22px;font-weight:700;text-anchor:middle}
+.val{fill:var(--mut);font-size:20px;text-anchor:middle}
+.term{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.tl{fill:var(--ink);font-size:22px;font-weight:700;text-anchor:middle}
+.rz{cursor:pointer;outline:none}.rz .hit{fill:#000;fill-opacity:0}
+.rz:hover .res{fill:light-dark(#eaf1ff,#1f2d45)}
+.sel .res,.sel:hover .res{fill:light-dark(#d6e4ff,#27406b);stroke:var(--acc);stroke-width:4}
+.bad .res,.bad:hover .res{fill:light-dark(#ffe1e1,#4a1f1f);stroke:#d62828;stroke-width:4}
+#status.err{color:#d62828;font-weight:700}
+.new .res{stroke:var(--hot)}
+.new{animation:pop .5s ease-out}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.new{animation:none}}
+.note{color:var(--mut);font-size:14px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Wie groß ist der Gesamtwiderstand?</h1>
+  <p id="status"></p>
+  <div class="board"><svg id="svg" role="img" aria-label="Schaltung aus Widerständen"></svg></div>
+  <div class="ctrl">
+    <button id="undo">Schritt zurück</button>
+    <button id="reset">Neu starten</button>
+  </div>
+  <div class="log"><h2>Rechenweg</h2><div id="log"></div></div>
+  <p class="note">Alle Widerstände: 100 Ω. Klicke nacheinander auf zwei Widerstände. Lassen sie sich zusammenfassen, werden sie durch ihren Gesamtwiderstand ersetzt.</p>
+</div>
+<script>
+{
+const R0=100, RW=96, RH=36, LW=148, LH=150, M=34, VG=10, PAD=56;
+let nid=1, root, steps, fresh=null, hist=[], sel=[], bad=[], msg='', timer=null;
+const svg=document.getElementById('svg'), logEl=document.getElementById('log'), st=document.getElementById('status');
+
+const leaf=(n)=>({t:'L',nums:[n],v:R0,id:nid++});
+const S=(a,b)=>({t:'S',c:[a,b],id:nid++});
+const P=(a,b)=>({t:'P',c:[a,b],id:nid++});
+function build(){nid=1;const r=P(S(P(S(leaf(1),leaf(2)),S(leaf(3),leaf(4))),leaf(5)),S(leaf(6),leaf(7)));size(r);VW=r.w+2*PAD;VH=r.h;layout(r,PAD,10,r.w);return r;}
+
+function sub(nums){const s=[...nums].sort((a,b)=>a-b);if(s.length===7)return 'ges';if(s.length<=2)return s.join('');return s[0]+'–'+s[s.length-1];}
+const nameH=(nums)=>'R<sub>'+sub(nums)+'</sub>';
+const nameS=(nums)=>'R<tspan baseline-shift="sub" font-size="70%">'+sub(nums)+'</tspan>';
+const nameT=(nums)=>'R'+sub(nums);
+const fmt=(v)=>(Number.isInteger(v)?String(v):v.toFixed(1).replace('.',','))+' Ω';
+
+function size(n){
+  if(n.t==='L'){n.w=LW;n.h=LH;return;}
+  n.c.forEach(size);
+  if(n.t==='S'){n.w=n.c.reduce((s,c)=>s+c.w,0);n.h=Math.max(...n.c.map(c=>c.h));}
+  else{n.w=Math.max(...n.c.map(c=>c.w))+2*M;n.h=n.c.reduce((s,c)=>s+c.h,0)+VG*(n.c.length-1);}
+}
+/* Feste Geometrie: jeder Knoten bekommt einmalig seinen Platz (bx, by, bw, bh). */
+function layout(n,x,y,w){
+  n.bx=x;n.by=y;n.bw=w;n.bh=n.h;
+  if(n.t==='L')return;
+  if(n.t==='S'){let cx=x+(w-n.w)/2;n.c.forEach(c=>{layout(c,cx,y+(n.h-c.h)/2,c.w);cx+=c.w;});}
+  else{let ty=y;n.c.forEach(c=>{layout(c,x+M,ty,w-2*M);ty+=c.h+VG;});}
+}
+const ln=(x1,y1,x2,y2)=>`<line class="wire" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+const dot=(x,y)=>`<circle class="dot" cx="${x}" cy="${y}" r="5"/>`;
+
+function draw(n,o){
+  const x=n.bx,y=n.by,w=n.bw,cy=y+n.bh/2;
+  if(n.t==='L'){
+    const rx=x+w/2-RW/2, done=root.t==='L';
+    const cls=(done?'':'rz')+(sel.includes(n.id)?' sel':'')+(bad.includes(n.id)?' bad':'')+(n.id===fresh?' new':'');
+    o.push(ln(x,cy,rx,cy),ln(rx+RW,cy,x+w,cy));
+    o.push(`<g class="${cls}"${done?'':` data-leaf="${n.id}" tabindex="0" role="button" aria-label="${nameT(n.nums)} auswählen"`}>`);
+    o.push(`<rect class="hit" x="${rx-8}" y="${cy-LH/2+8}" width="${RW+16}" height="${LH-16}"/>`);
+    o.push(`<rect class="res" x="${rx}" y="${cy-RH/2}" width="${RW}" height="${RH}"/>`);
+    o.push(`<text class="nm" x="${x+w/2}" y="${cy-RH/2-16}">${nameS(n.nums)}</text>`);
+    o.push(`<text class="val" x="${x+w/2}" y="${cy+RH/2+34}">${fmt(n.v)}</text></g>`);
+    return;
+  }
+  if(n.t==='S'){
+    const f=n.c[0],l=n.c[n.c.length-1];
+    if(f.bx>x)o.push(ln(x,cy,f.bx,cy));
+    if(l.bx+l.bw<x+w)o.push(ln(l.bx+l.bw,cy,x+w,cy));
+    n.c.forEach(c=>draw(c,o));
+  }else{
+    const xl=x+M,xr=x+w-M,ys=n.c.map(c=>c.by+c.bh/2);
+    o.push(ln(x,cy,xl,cy),ln(xr,cy,x+w,cy));
+    n.c.forEach(c=>draw(c,o));
+    o.push(ln(xl,ys[0],xl,ys[ys.length-1]),ln(xr,ys[0],xr,ys[ys.length-1]));
+    ys.forEach(yy=>o.push(dot(xl,yy),dot(xr,yy)));o.push(dot(xl,cy),dot(xr,cy));
+  }
+}
+
+function find(n,id,par){if(n.id===id)return{n,par};if(n.t==='L')return null;for(const c of n.c){const r=find(c,id,n);if(r)return r;}return null;}
+
+function pick(id){
+  if(root.t==='L')return;
+  clearTimeout(timer);bad=[];msg='';
+  if(sel.includes(id)){sel=sel.filter(x=>x!==id);render();return;}
+  sel.push(id);
+  if(sel.length<2){render();return;}
+  const [a,b]=sel.map(i=>find(root,i,null));
+  sel=[];
+  if(a.par&&a.par===b.par){combine(a.par,b.par&&a.par);return;}
+  bad=[a.n.id,b.n.id];
+  msg=`${nameT(a.n.nums)} und ${nameT(b.n.nums)} lassen sich nicht direkt zusammenfassen. Schaut noch einmal genau hin.`;
+  render();
+  timer=setTimeout(()=>{bad=[];msg='';render();},2200);
+}
+function combine(node){
+  hist.push(JSON.stringify({root,steps,nid}));
+  const [a,b]=node.c, ser=node.t==='S';
+  const v=ser?a.v+b.v:a.v*b.v/(a.v+b.v);
+  const nl={t:'L',nums:[...a.nums,...b.nums],v,id:nid++,bx:node.bx,by:node.by,bw:node.bw,bh:node.bh};
+  const f=find(root,node.id,null);
+  if(!f.par)root=nl;else f.par.c[f.par.c.indexOf(node)]=nl;
+  steps.push({ser,a:{nums:a.nums,v:a.v},b:{nums:b.nums,v:b.v},r:{nums:nl.nums,v}});
+  fresh=nl.id;render();
+}
+
+function stepText(s){
+  const r=nameH(s.r.nums),a=nameH(s.a.nums),b=nameH(s.b.nums);
+  if(s.ser)return `${r} = ${a} + ${b} = ${fmt(s.a.v)} + ${fmt(s.b.v)} = <b>${fmt(s.r.v)}</b> <span class="ty">(Reihe)</span>`;
+  const eq=s.a.v===s.b.v;
+  const calc=eq?`${fmt(s.a.v)} : 2`:`(${fmt(s.a.v)} · ${fmt(s.b.v)}) : (${fmt(s.a.v)} + ${fmt(s.b.v)})`;
+  return `${r} = ${a} ∥ ${b} = ${calc} = <b>${fmt(s.r.v)}</b> <span class="ty">(parallel${eq?', zwei gleiche Widerstände':''})</span>`;
+}
+
+let VW=0,VH=0;
+function render(){
+  const cy=10+VH/2, o=[];
+  o.push(ln(22,cy,PAD,cy),ln(VW-PAD,cy,VW-22,cy));
+  draw(root,o);
+  o.push(`<circle class="term" cx="22" cy="${cy}" r="9"/><circle class="term" cx="${VW-22}" cy="${cy}" r="9"/>`);
+  o.push(`<text class="tl" x="22" y="${cy-20}">A</text><text class="tl" x="${VW-22}" y="${cy-20}">B</text>`);
+  svg.setAttribute('viewBox',`0 0 ${VW} ${VH+20}`);
+  svg.innerHTML=o.join('');
+  logEl.innerHTML=steps.length?'<ol>'+steps.map(s=>'<li>'+stepText(s)+'</li>').join('')+'</ol>'
+    :'<p class="empty">Noch keine Schritte.</p>';
+  st.className='';
+  if(root.t==='L'){st.textContent='Geschafft! Die ganze Schaltung wirkt wie ein einziger Widerstand: Rges = 100 Ω – so groß wie ein einzelner Widerstand.';st.className='done';}
+  else if(msg){st.textContent=msg;st.className='err';}
+  else if(sel.length===1){const f=find(root,sel[0],null);st.textContent=`${nameT(f.n.nums)} ist ausgewählt. Mit welchem Widerstand lässt er sich zusammenfassen?`;}
+  else st.textContent='Klicke nacheinander auf zwei Widerstände, die sich zusammenfassen lassen.';
+  document.getElementById('undo').disabled=!hist.length;
+}
+
+svg.addEventListener('click',e=>{const g=e.target.closest('[data-leaf]');if(g)pick(+g.dataset.leaf);});
+svg.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;const g=e.target.closest('[data-leaf]');if(!g)return;e.preventDefault();pick(+g.dataset.leaf);
+});
+document.getElementById('undo').addEventListener('click',()=>{
+  if(!hist.length)return;const s=JSON.parse(hist.pop());root=s.root;steps=s.steps;nid=s.nid;fresh=null;sel=[];bad=[];msg='';render();
+});
+document.getElementById('reset').addEventListener('click',()=>{root=build();steps=[];hist=[];fresh=null;sel=[];bad=[];msg='';render();});
+
+root=build();steps=[];render();
+}
+</script>
+</body>
+</html>
